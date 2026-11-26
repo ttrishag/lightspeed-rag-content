@@ -1,0 +1,62 @@
+name: Test given RAG image
+
+on:
+  push:
+    branches:
+      - test-odf-rag-image
+
+permissions:
+  contents: read
+
+env:
+  RAG_IMAGE: quay.io/rhceph-dev/odf5-odf-lightspeed-rag-content-rhel9:d988208f0374238e95a9d65f1392731e796b35c5
+  TOOL_IMAGE: quay.io/redhat-user-workloads/crt-nshift-lightspeed-tenant/lightspeed-rag-tool:on-pr-202bd95f99c344cadcfc526bc953b5add9e25a42-linux-x86-64
+
+jobs:
+  test-image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Copy the database out
+        run: |
+          docker pull "$RAG_IMAGE"
+          docker create --name odf-rag "$RAG_IMAGE"
+          mkdir -p vector_db
+          docker cp odf-rag:/rag/vector_db/. vector_db
+          docker rm odf-rag
+          python3 -m json.tool vector_db/metadata.json
+          python3 -c 'import json; assert json.load(open("vector_db/metadata.json"))["index-id"]=="vector_db_index"'
+
+      - name: Run the questions
+        run: |
+          while IFS='|' read -r question expected || [ -n "$question" ]; do
+            [ -z "$question" ] && continue
+            echo "===== $question"
+            echo "look for: $expected"
+            result=$(docker run --rm --entrypoint python3.12 \
+              -v "$PWD/vector_db:/vector_db" \
+              -v "$PWD/tests/query_rag.py:/query_rag.py" \
+              "$TOOL_IMAGE" \
+              /query_rag.py \
+                -p /vector_db \
+                -x vector_db_index \
+                -m /workdir/embeddings_model \
+                -k 3 \
+                --json \
+                -q "$question")
+            echo "$result"
+            if echo "$result" | grep -qiF -- "$expected"; then
+              echo "RESULT: PASS"
+            else
+              echo "RESULT: FAIL ($expected not in top 3)"
+            fi
+          done < tests/questions.txt | tee retrieval-results.txt
+
+      - name: Save the results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: retrieval-results
+          path: retrieval-results.txt
