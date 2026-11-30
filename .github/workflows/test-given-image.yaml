@@ -10,7 +10,7 @@ permissions:
 
 env:
   RAG_IMAGE: quay.io/rhceph-dev/odf5-odf-lightspeed-rag-content-rhel9:d988208f0374238e95a9d65f1392731e796b35c5
-  TOOL_IMAGE: quay.io/redhat-user-workloads/crt-nshift-lightspeed-tenant/lightspeed-rag-tool:on-pr-202bd95f99c344cadcfc526bc953b5add9e25a42-linux-x86-64
+  TOOL_IMAGE: quay.io/redhat-user-workloads/crt-nshift-lightspeed-tenant/lightspeed-rag-tool@sha256:7bbe6b53bf55c92f87925053e2c38fc13db042cb2bbe2dde50f4a35a513778e9
 
 jobs:
   test-image:
